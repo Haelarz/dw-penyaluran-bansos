@@ -1,0 +1,12 @@
+*.log
+etl_dw.log
+logs/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+.vscode/
+.idea/
+backups/
+*.dump
+

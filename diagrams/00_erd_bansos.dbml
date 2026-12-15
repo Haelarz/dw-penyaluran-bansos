@@ -1,0 +1,340 @@
+// =====================================================================
+// ERD OLTP BANTUAN SOSIAL (DTKS-aware)  -  paste ke https://dbdiagram.io
+// Konvensi kardinalitas:  >  many-to-one | -  one-to-one | <  one-to-many
+// Semua relasi: ON DELETE RESTRICT. Semua tabel utama punya created_at/updated_at/deleted_at
+// (kecuali log_status_penyaluran: append-only, hanya created_at).
+// =====================================================================
+
+Project bansos_oltp {
+  database_type: 'PostgreSQL'
+  Note: 'OLTP Bansos berbasis DTKS. Dirancang untuk DW: dim_wilayah, dim_keluarga, dim_anggota, dim_program, dim_periode, dim_kanal, dim_alasan, dim_petugas; fact_transaksi (grain KK x periode), fact_komponen (grain komponen), fact_accumulating (log status).'
+}
+
+// ---------------------------------------------------------------------
+// 1. MASTER WILAYAH (Kemendagri)
+// ---------------------------------------------------------------------
+Table provinsi {
+  kode_provinsi char(2) [pk, note: 'Kode Kemendagri, regex ^[0-9]{2}$']
+  nama_provinsi varchar(100) [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+}
+
+Table kabupaten_kota {
+  kode_kabupaten_kota char(4) [pk, note: 'Prefix 2 digit = kode_provinsi (CHECK)']
+  kode_provinsi char(2) [not null]
+  nama_kabupaten_kota varchar(100) [not null]
+  jenis varchar(10) [not null, note: 'KABUPATEN | KOTA']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  indexes { kode_provinsi }
+}
+
+Table kecamatan {
+  kode_kecamatan char(6) [pk, note: 'Prefix 4 digit = kode_kabupaten_kota (CHECK)']
+  kode_kabupaten_kota char(4) [not null]
+  nama_kecamatan varchar(100) [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  indexes { kode_kabupaten_kota }
+}
+
+Table kelurahan_desa {
+  kode_kelurahan_desa char(10) [pk, note: 'Prefix 6 digit = kode_kecamatan (CHECK)']
+  kode_kecamatan char(6) [not null]
+  nama_kelurahan_desa varchar(100) [not null]
+  jenis varchar(10) [not null, note: 'KELURAHAN | DESA']
+  kode_pos char(5)
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  indexes { kode_kecamatan }
+}
+
+// ---------------------------------------------------------------------
+// 2. PROFIL SOSIAL-EKONOMI (anti double dipping)
+// ---------------------------------------------------------------------
+Table kartu_keluarga {
+  id_kk bigint [pk, increment]
+  no_kk char(16) [not null, unique, note: 'Regex ^[0-9]{16}$']
+  alamat_lengkap text [not null]
+  rt varchar(3)
+  rw varchar(3)
+  kode_kelurahan_desa char(10) [not null]
+  kode_pos char(5)
+  skor_desil_kesejahteraan smallint [note: 'CHECK 1..10. Wajib terisi kecuali status_dtks = NON_DTKS']
+  status_dtks varchar(20) [not null, note: 'TERDAFTAR | PADAN_DUKCAPIL | NON_DTKS']
+  tanggal_pemutakhiran date
+  daya_listrik_va integer [not null, default: 0, note: '0 = tanpa listrik']
+  status_kepemilikan_rumah varchar(20) [not null, note: 'MILIK_SENDIRI | KONTRAK_SEWA | BEBAS_SEWA | DINAS | MENUMPANG | LAINNYA']
+  jenis_lantai varchar(20) [note: 'TANAH | KAYU_BAMBU | SEMEN | KERAMIK_UBIN']
+  jenis_dinding varchar(20) [note: 'BAMBU_ANYAMAN | KAYU | TEMBOK_SEMEN | TEMBOK_BATA']
+  sumber_air_minum varchar(20)
+  fasilitas_bab varchar(20)
+  luas_lantai_m2 numeric(7,2)
+  jumlah_kendaraan_bermotor smallint [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  indexes {
+    kode_kelurahan_desa
+    skor_desil_kesejahteraan
+    status_dtks
+  }
+}
+
+Table anggota_keluarga {
+  id_anggota bigint [pk, increment]
+  nik char(16) [not null, unique, note: '1 NIK = 1 individu = 1 KK. Regex ^[0-9]{16}$']
+  id_kk bigint [not null]
+  nama_lengkap varchar(150) [not null]
+  tanggal_lahir date [not null]
+  jenis_kelamin char(1) [not null, note: 'L | P']
+  hubungan_dalam_keluarga varchar(20) [not null, note: 'KEPALA_KELUARGA | SUAMI | ISTRI | ANAK | ORANG_TUA | MERTUA | FAMILI_LAIN | LAINNYA']
+  pekerjaan varchar(100)
+  penghasilan_bulanan numeric(15,2) [not null, default: 0]
+  jenjang_pendidikan_saat_ini varchar(20) [not null, default: 'TIDAK_SEKOLAH', note: 'TIDAK_SEKOLAH | SD | SMP | SMA | PERGURUAN_TINGGI']
+  is_disabilitas boolean [not null, default: false]
+  is_disabilitas_berat boolean [not null, default: false, note: 'CHECK: berat => is_disabilitas']
+  is_lansia boolean [not null, default: false]
+  is_ibu_hamil boolean [not null, default: false, note: 'CHECK: hanya jenis_kelamin = P']
+  is_kepala_keluarga boolean [not null, default: false, note: 'CHECK: = (hubungan = KEPALA_KELUARGA); partial unique 1 per KK']
+  is_perwakilan_pencairan boolean [not null, default: false, note: 'Partial unique 1 per KK']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  indexes {
+    id_kk
+    (id_anggota, id_kk) [unique, name: 'ux_anggota_id_kk', note: 'Target FK komposit: penerima wajib anggota KK yang sama']
+  }
+}
+
+// ---------------------------------------------------------------------
+// 3. PROGRAM, KOMPONEN, PERIODE & PAGU
+// ---------------------------------------------------------------------
+Table program_bansos {
+  id_program smallint [pk, increment]
+  kode_program varchar(20) [not null, unique, note: 'PKH, BPNT, BLT_DD, ...']
+  nama_program varchar(150) [not null]
+  kategori_bantuan varchar(10) [not null, note: 'TUNAI | NON_TUNAI | BARANG']
+  instansi_penyelenggara varchar(100)
+  sumber_dana varchar(20) [not null, note: 'APBN | APBD_PROVINSI | APBD_KABKOTA | DANA_DESA']
+  desil_maksimal_target smallint [note: '1..10']
+  deskripsi text
+  is_aktif boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+}
+
+Table komponen_bantuan {
+  id_komponen smallint [pk, increment]
+  id_program smallint [not null]
+  kode_komponen varchar(30) [not null]
+  nama_komponen varchar(100) [not null]
+  basis_komponen varchar(12) [not null, note: 'PER_ANGGOTA | PER_KK']
+  tahun_anggaran smallint [not null]
+  nominal_per_periode numeric(15,2) [not null, note: 'CHECK > 0']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  indexes {
+    (id_program, kode_komponen, tahun_anggaran) [unique]
+  }
+}
+
+Table periode_penyaluran {
+  id_periode integer [pk, increment]
+  id_program smallint [not null]
+  tahun_anggaran smallint [not null]
+  tahap smallint [not null, note: 'Tahap (PKH 1-4) atau bulan (BPNT/BLT_DD 1-12)']
+  label_periode varchar(60) [not null]
+  tanggal_mulai date [not null]
+  tanggal_selesai date [not null, note: 'CHECK >= tanggal_mulai']
+  total_pagu_anggaran numeric(18,2) [not null, note: 'Dijaga trigger: SUM(transaksi) <= pagu']
+  kuota_kpm integer [not null, note: 'Dijaga trigger: COUNT(transaksi) <= kuota']
+  status_periode varchar(10) [not null, default: 'DRAFT', note: 'DRAFT | AKTIF | SELESAI | DITUTUP. Transaksi baru hanya boleh pada AKTIF']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  indexes {
+    (id_program, tahun_anggaran, tahap) [unique]
+    id_program
+    (tanggal_mulai, tanggal_selesai)
+  }
+}
+
+// ---------------------------------------------------------------------
+// 4. VERIFIKASI & VALIDASI KELAYAKAN
+// ---------------------------------------------------------------------
+Table petugas_lapangan {
+  id_petugas bigint [pk, increment]
+  nomor_induk_petugas varchar(30) [not null, unique]
+  nama_lengkap varchar(150) [not null]
+  jenis_petugas varchar(25) [not null, note: 'PENDAMPING_PKH | VERIFIKATOR_DESA | OPERATOR_DINSOS']
+  nomor_hp varchar(20)
+  email varchar(150)
+  is_aktif boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+}
+
+Table penugasan_wilayah_petugas {
+  id_penugasan bigint [pk, increment]
+  id_petugas bigint [not null]
+  kode_kelurahan_desa char(10) [not null]
+  tanggal_mulai date [not null]
+  tanggal_selesai date [note: 'NULL = masih bertugas']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  indexes {
+    (id_petugas, kode_kelurahan_desa, tanggal_mulai) [unique]
+    id_petugas
+    kode_kelurahan_desa
+  }
+}
+
+Table hasil_verifikasi_kelayakan {
+  id_verifikasi bigint [pk, increment]
+  id_kk bigint [not null]
+  id_periode integer [not null]
+  id_petugas bigint [not null]
+  tanggal_survei date [not null]
+  metode_survei varchar(20) [not null, default: 'KUNJUNGAN_RUMAH', note: 'KUNJUNGAN_RUMAH | MUSYAWARAH_DESA | VERIFIKASI_DOKUMEN']
+  status_hasil varchar(25) [not null, note: 'LAYAK | TIDAK_LAYAK_MAMPU | PINDAH | MENINGGAL_TUNGGAL']
+  catatan_alasan_penolakan text [note: 'Wajib terisi jika status_hasil <> LAYAK (CHECK)']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  indexes {
+    (id_kk, id_periode) [unique, name: 'ux_verifikasi_kk_periode']
+    (id_kk, id_periode, status_hasil) [unique, name: 'ux_verifikasi_kk_periode_status', note: 'Target FK komposit dari transaksi (memaksa LAYAK)']
+    id_periode
+    id_petugas
+    tanggal_survei
+  }
+}
+
+// ---------------------------------------------------------------------
+// 5. PENYALURAN, KANAL & HISTORI STATUS
+// ---------------------------------------------------------------------
+Table kanal_penyaluran {
+  id_kanal smallint [pk, increment]
+  kode_kanal varchar(20) [not null, unique, note: 'BANK_BRI, BANK_BNI, BANK_MANDIRI, PT_POS, AGEN_EWARONG']
+  nama_kanal varchar(100) [not null]
+  jenis_kanal varchar(10) [not null, note: 'BANK | POS | AGEN']
+  is_aktif boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+}
+
+Table ref_alasan_status {
+  kode_alasan varchar(40) [pk]
+  deskripsi varchar(255) [not null]
+  kategori varchar(15) [not null, note: 'VALIDASI | TRANSFER | PENCAIRAN | ADMINISTRATIF']
+  bisa_dicoba_ulang boolean [not null, default: false]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+}
+
+Table transaksi_penyaluran {
+  id_transaksi uuid [pk, default: `gen_random_uuid()`]
+  id_kk bigint [not null]
+  id_periode integer [not null]
+  id_anggota_penerima bigint [not null, note: 'Wajib anggota KK yang sama & is_perwakilan_pencairan (trigger)']
+  id_kanal smallint [not null]
+  nomor_rekening_atau_resi varchar(50) [not null]
+  nominal_bantuan numeric(15,2) [not null, note: 'CHECK > 0; = SUM(detail_komponen_transaksi) dicek deferred saat COMMIT']
+  status_terkini varchar(25) [not null, default: 'DIAJUKAN', note: 'DIAJUKAN | DIVALIDASI | DIPROSES_KANAL | TERSALUR | DICAIRKAN | GAGAL | RETUR']
+  tanggal_cair date [note: 'CHECK: terisi <=> status_terkini = DICAIRKAN']
+  status_verifikasi varchar(25) [not null, default: 'LAYAK', note: 'CHECK = LAYAK; bagian FK komposit ke verifikasi']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  indexes {
+    (id_kk, id_periode) [unique, name: 'ux_transaksi_kk_periode', note: 'ANTI CAIR GANDA']
+    (id_transaksi, id_kk) [unique, name: 'ux_transaksi_id_kk']
+    id_periode
+    (id_anggota_penerima, id_kk)
+    id_kanal
+    status_terkini
+    tanggal_cair
+  }
+}
+
+Table detail_komponen_transaksi {
+  id_detail bigint [pk, increment]
+  id_transaksi uuid [not null]
+  id_kk bigint [not null, note: 'Redundan sengaja: menjamin anggota & transaksi berasal dari KK yang sama']
+  id_komponen smallint [not null]
+  id_anggota bigint [note: 'NULL untuk komponen basis PER_KK']
+  nominal_komponen numeric(15,2) [not null]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+  deleted_at timestamptz
+  indexes {
+    id_transaksi
+    id_komponen
+    (id_anggota, id_kk)
+  }
+}
+
+Table log_status_penyaluran {
+  id_log bigint [pk, increment]
+  id_transaksi uuid [not null]
+  status_asal varchar(25) [note: 'NULL hanya untuk log pertama (DIAJUKAN)']
+  status_baru varchar(25) [not null]
+  kode_alasan varchar(40) [note: 'Wajib jika status_baru IN (GAGAL, RETUR); NULL selain itu']
+  waktu_perubahan timestamptz [not null]
+  sumber_perubahan varchar(20) [not null, note: 'SISTEM | BANK | POS | AGEN | OPERATOR_DINSOS']
+  catatan text
+  created_at timestamptz [not null, default: `now()`]
+  indexes {
+    (id_transaksi, waktu_perubahan)
+    waktu_perubahan
+    kode_alasan
+  }
+  Note: 'Append-only (UPDATE/DELETE ditolak trigger). Sumber fact accumulating snapshot.'
+}
+
+// =====================================================================
+// RELASI (semua ON DELETE RESTRICT)
+// =====================================================================
+Ref: kabupaten_kota.kode_provinsi > provinsi.kode_provinsi [delete: restrict]
+Ref: kecamatan.kode_kabupaten_kota > kabupaten_kota.kode_kabupaten_kota [delete: restrict]
+Ref: kelurahan_desa.kode_kecamatan > kecamatan.kode_kecamatan [delete: restrict]
+
+Ref: kartu_keluarga.kode_kelurahan_desa > kelurahan_desa.kode_kelurahan_desa [delete: restrict]
+Ref: anggota_keluarga.id_kk > kartu_keluarga.id_kk [delete: restrict]
+
+Ref: komponen_bantuan.id_program > program_bansos.id_program [delete: restrict]
+Ref: periode_penyaluran.id_program > program_bansos.id_program [delete: restrict]
+
+Ref: penugasan_wilayah_petugas.id_petugas > petugas_lapangan.id_petugas [delete: restrict]
+Ref: penugasan_wilayah_petugas.kode_kelurahan_desa > kelurahan_desa.kode_kelurahan_desa [delete: restrict]
+
+Ref: hasil_verifikasi_kelayakan.id_kk > kartu_keluarga.id_kk [delete: restrict]
+Ref: hasil_verifikasi_kelayakan.id_periode > periode_penyaluran.id_periode [delete: restrict]
+Ref: hasil_verifikasi_kelayakan.id_petugas > petugas_lapangan.id_petugas [delete: restrict]
+
+Ref: transaksi_penyaluran.id_kk > kartu_keluarga.id_kk [delete: restrict]
+Ref: transaksi_penyaluran.id_periode > periode_penyaluran.id_periode [delete: restrict]
+Ref: transaksi_penyaluran.id_kanal > kanal_penyaluran.id_kanal [delete: restrict]
+// penerima wajib anggota dari KK yang sama
+Ref: transaksi_penyaluran.(id_anggota_penerima, id_kk) > anggota_keluarga.(id_anggota, id_kk) [delete: restrict]
+// hanya KK berstatus LAYAK pada periode yang sama
+Ref: transaksi_penyaluran.(id_kk, id_periode, status_verifikasi) > hasil_verifikasi_kelayakan.(id_kk, id_periode, status_hasil) [delete: restrict]
+
+Ref: detail_komponen_transaksi.(id_transaksi, id_kk) > transaksi_penyaluran.(id_transaksi, id_kk) [delete: restrict]
+Ref: detail_komponen_transaksi.(id_anggota, id_kk) > anggota_keluarga.(id_anggota, id_kk) [delete: restrict]
+Ref: detail_komponen_transaksi.id_komponen > komponen_bantuan.id_komponen [delete: restrict]
+
+Ref: log_status_penyaluran.id_transaksi > transaksi_penyaluran.id_transaksi [delete: restrict]
+Ref: log_status_penyaluran.kode_alasan > ref_alasan_status.kode_alasan [delete: restrict]

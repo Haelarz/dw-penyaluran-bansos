@@ -1,0 +1,221 @@
+// =====================================================================
+// STAR SCHEMA DW BANSOS (schema dw) - paste ke https://dbdiagram.io
+// Fakta: fact_penyaluran (accumulating snapshot), fact_status_event, fact_verifikasi
+// Dimensi: tanggal, wilayah, program, periode, kanal, alasan, petugas, keluarga (SCD2)
+// =====================================================================
+
+Project bansos_dw {
+  database_type: 'PostgreSQL'
+}
+
+// ------------------------------ DIMENSI ------------------------------
+Table dim_tanggal {
+  date_key integer [pk, note: 'yyyymmdd; 99991231 = belum terjadi']
+  tanggal date [not null, unique]
+  tahun smallint
+  kuartal smallint
+  bulan smallint
+  nama_bulan varchar(20)
+  tahun_bulan char(7) [note: "'YYYY-MM'"]
+  hari_dalam_bulan smallint
+  nama_hari varchar(10)
+  is_akhir_pekan boolean
+}
+
+Table dim_wilayah {
+  wilayah_key integer [pk, increment]
+  kode_kelurahan_desa char(10) [not null, unique, note: 'natural key']
+  nama_kelurahan_desa varchar(100)
+  jenis_kelurahan_desa varchar(10)
+  kode_kecamatan char(6)
+  nama_kecamatan varchar(100)
+  kode_kabupaten_kota char(4)
+  nama_kabupaten_kota varchar(100)
+  jenis_kabupaten_kota varchar(10)
+  kode_provinsi char(2)
+  nama_provinsi varchar(100)
+  etl_updated_at timestamptz
+}
+
+Table dim_program {
+  program_key smallint [pk, increment]
+  id_program smallint [not null, unique]
+  kode_program varchar(20)
+  nama_program varchar(150)
+  kategori_bantuan varchar(10)
+  sumber_dana varchar(20)
+  etl_updated_at timestamptz
+}
+
+Table dim_periode {
+  periode_key integer [pk, increment]
+  id_periode integer [not null, unique]
+  kode_program varchar(20)
+  label_periode varchar(60)
+  tahun_anggaran smallint
+  tahap smallint
+  tanggal_mulai date
+  tanggal_selesai date
+  total_pagu_anggaran numeric(18,2)
+  kuota_kpm integer
+  status_periode varchar(10)
+  etl_updated_at timestamptz
+}
+
+Table dim_kanal {
+  kanal_key smallint [pk, increment]
+  id_kanal smallint [not null, unique]
+  kode_kanal varchar(20)
+  nama_kanal varchar(100)
+  jenis_kanal varchar(10)
+  etl_updated_at timestamptz
+}
+
+Table dim_alasan {
+  alasan_key smallint [pk, increment]
+  kode_alasan varchar(40) [not null, unique, note: "'TIDAK_ADA' = sentinel"]
+  deskripsi varchar(255)
+  kategori varchar(15)
+  bisa_dicoba_ulang boolean
+  etl_updated_at timestamptz
+}
+
+Table dim_petugas {
+  petugas_key integer [pk, increment]
+  id_petugas bigint [not null, unique]
+  nomor_induk_petugas varchar(30)
+  nama_lengkap varchar(150)
+  jenis_petugas varchar(25)
+  etl_updated_at timestamptz
+}
+
+Table dim_keluarga {
+  keluarga_key integer [pk, increment, note: 'surrogate key per VERSI (SCD Tipe 2)']
+  id_kk bigint [not null, note: 'business key']
+  kode_kelurahan_desa char(10)
+  skor_desil_kesejahteraan smallint
+  kelompok_desil varchar(15) [note: 'DESIL_1_4 | DESIL_5_7 | DESIL_8_10 | TANPA_DESIL']
+  status_dtks varchar(20)
+  status_kepemilikan_rumah varchar(20)
+  daya_listrik_va integer
+  jenis_lantai varchar(20)
+  jumlah_anggota smallint
+  hash_atribut char(32) [note: 'md5 atribut yang dilacak']
+  berlaku_dari date [not null]
+  berlaku_sampai date [not null, default: '9999-12-31']
+  is_current boolean [not null, default: true]
+  indexes {
+    (id_kk, berlaku_dari) [unique]
+    id_kk [note: 'unik parsial WHERE is_current']
+  }
+}
+
+// ------------------------------ FAKTA ------------------------------
+Table fact_penyaluran {
+  penyaluran_key bigint [pk, increment]
+  id_transaksi uuid [not null, unique, note: 'degenerate dimension']
+  keluarga_key integer [not null]
+  wilayah_key integer [not null]
+  program_key smallint [not null]
+  periode_key integer [not null]
+  kanal_key smallint [not null]
+  tanggal_diajukan_key integer [not null]
+  tanggal_divalidasi_key integer [not null, default: 99991231]
+  tanggal_diproses_kanal_key integer [not null, default: 99991231]
+  tanggal_tersalur_key integer [not null, default: 99991231]
+  tanggal_cair_key integer [not null, default: 99991231]
+  tanggal_retur_key integer [not null, default: 99991231]
+  nominal_bantuan numeric(15,2) [not null]
+  nominal_dicairkan numeric(15,2) [not null, default: 0]
+  jumlah_kegagalan smallint [not null]
+  jumlah_perubahan_status smallint [not null]
+  lag_hari_diajukan_ke_tersalur numeric(8,2)
+  lag_hari_diajukan_ke_cair numeric(8,2)
+  status_terkini varchar(25) [not null]
+  is_dicairkan boolean [not null]
+  is_pernah_gagal boolean [not null]
+  is_gagal_atau_retur_final boolean [not null]
+  etl_loaded_at timestamptz
+  Note: 'Accumulating snapshot. Grain: 1 transaksi (KK x periode).'
+}
+
+Table fact_status_event {
+  id_log bigint [pk, note: 'degenerate (id log OLTP)']
+  id_transaksi uuid [not null]
+  tanggal_key integer [not null]
+  waktu_perubahan timestamptz [not null]
+  wilayah_key integer [not null]
+  program_key smallint [not null]
+  periode_key integer [not null]
+  kanal_key smallint [not null]
+  alasan_key smallint [not null]
+  status_asal varchar(25)
+  status_baru varchar(25) [not null]
+  sumber_perubahan varchar(20) [not null]
+  is_kegagalan boolean [not null]
+  is_retur boolean [not null]
+  etl_loaded_at timestamptz
+  Note: 'Grain: 1 perubahan status.'
+}
+
+Table fact_verifikasi {
+  id_verifikasi bigint [pk, note: 'degenerate']
+  keluarga_key integer [not null, note: 'versi KK yang berlaku saat survei']
+  wilayah_key integer [not null]
+  program_key smallint [not null]
+  periode_key integer [not null]
+  petugas_key integer [not null]
+  tanggal_survei_key integer [not null]
+  status_hasil varchar(25) [not null]
+  metode_survei varchar(20) [not null]
+  is_layak boolean [not null]
+  is_tidak_layak boolean [not null]
+  is_menerima_bantuan boolean [not null, note: 'ada transaksi DICAIRKAN pada KK x periode']
+  etl_loaded_at timestamptz
+  Note: 'Grain: 1 hasil verifikasi (KK x periode).'
+}
+
+Table fact_target_wilayah {
+  target_wilayah_key integer [pk, increment]
+  kode_kabupaten_kota char(4) [not null]
+  nama_kabupaten_kota varchar(100) [not null]
+  kode_provinsi char(2) [not null]
+  nama_provinsi varchar(100) [not null]
+  tahun_data smallint [not null]
+  estimasi_kk_miskin integer [not null]
+  persen_kemiskinan numeric(5,2) [not null]
+  target_cakupan_persen numeric(5,2) [not null]
+  sumber_data varchar(40) [not null]
+  etl_loaded_at timestamptz
+  indexes {
+    (kode_kabupaten_kota, tahun_data) [unique]
+  }
+  Note: 'Grain: 1 kabupaten/kota x tahun_data (sumber CSV BPS).'
+}
+
+// ------------------------------ RELASI ------------------------------
+Ref: fact_penyaluran.keluarga_key > dim_keluarga.keluarga_key
+Ref: fact_penyaluran.wilayah_key > dim_wilayah.wilayah_key
+Ref: fact_penyaluran.program_key > dim_program.program_key
+Ref: fact_penyaluran.periode_key > dim_periode.periode_key
+Ref: fact_penyaluran.kanal_key > dim_kanal.kanal_key
+Ref: fact_penyaluran.tanggal_diajukan_key > dim_tanggal.date_key
+Ref: fact_penyaluran.tanggal_divalidasi_key > dim_tanggal.date_key
+Ref: fact_penyaluran.tanggal_diproses_kanal_key > dim_tanggal.date_key
+Ref: fact_penyaluran.tanggal_tersalur_key > dim_tanggal.date_key
+Ref: fact_penyaluran.tanggal_cair_key > dim_tanggal.date_key
+Ref: fact_penyaluran.tanggal_retur_key > dim_tanggal.date_key
+
+Ref: fact_status_event.tanggal_key > dim_tanggal.date_key
+Ref: fact_status_event.wilayah_key > dim_wilayah.wilayah_key
+Ref: fact_status_event.program_key > dim_program.program_key
+Ref: fact_status_event.periode_key > dim_periode.periode_key
+Ref: fact_status_event.kanal_key > dim_kanal.kanal_key
+Ref: fact_status_event.alasan_key > dim_alasan.alasan_key
+
+Ref: fact_verifikasi.keluarga_key > dim_keluarga.keluarga_key
+Ref: fact_verifikasi.wilayah_key > dim_wilayah.wilayah_key
+Ref: fact_verifikasi.program_key > dim_program.program_key
+Ref: fact_verifikasi.periode_key > dim_periode.periode_key
+Ref: fact_verifikasi.petugas_key > dim_petugas.petugas_key
+Ref: fact_verifikasi.tanggal_survei_key > dim_tanggal.date_key

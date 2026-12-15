@@ -1,0 +1,431 @@
+{
+  "version": "4.0.0",
+  "darkMode": true,
+  "gridEnabling": false,
+  "currentViewName": null,
+  "defaultView": {
+    "detailLevel": "All",
+    "relationshipMode": "All",
+    "tablePositions": [
+      {
+        "name": "dim_tanggal",
+        "schemaName": "public",
+        "x": 12,
+        "y": 12
+      },
+      {
+        "name": "dim_wilayah",
+        "schemaName": "public",
+        "x": 12,
+        "y": 410
+      },
+      {
+        "name": "dim_program",
+        "schemaName": "public",
+        "x": 12,
+        "y": 872
+      },
+      {
+        "name": "dim_periode",
+        "schemaName": "public",
+        "x": 12,
+        "y": 1174
+      },
+      {
+        "name": "dim_kanal",
+        "schemaName": "public",
+        "x": 12,
+        "y": 1636
+      },
+      {
+        "name": "dim_alasan",
+        "schemaName": "public",
+        "x": 12,
+        "y": 1906
+      },
+      {
+        "name": "dim_petugas",
+        "schemaName": "public",
+        "x": 12,
+        "y": 2176
+      },
+      {
+        "name": "dim_keluarga",
+        "schemaName": "public",
+        "x": 12,
+        "y": 2446
+      },
+      {
+        "name": "fact_penyaluran",
+        "schemaName": "public",
+        "x": 716.426953125,
+        "y": 12
+      },
+      {
+        "name": "fact_status_event",
+        "schemaName": "public",
+        "x": 716.426953125,
+        "y": 858
+      },
+      {
+        "name": "fact_verifikasi",
+        "schemaName": "public",
+        "x": 716.426953125,
+        "y": 1416
+      }
+    ],
+    "tableGroupCollapseStates": [],
+    "stickyNoteLayouts": [],
+    "referencePaths": [
+      {
+        "firstFieldNames": [
+          "keluarga_key"
+        ],
+        "firstTableName": "fact_penyaluran",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "keluarga_key"
+        ],
+        "secondTableName": "dim_keluarga",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "wilayah_key"
+        ],
+        "firstTableName": "fact_penyaluran",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "wilayah_key"
+        ],
+        "secondTableName": "dim_wilayah",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "program_key"
+        ],
+        "firstTableName": "fact_penyaluran",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "program_key"
+        ],
+        "secondTableName": "dim_program",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "periode_key"
+        ],
+        "firstTableName": "fact_penyaluran",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "periode_key"
+        ],
+        "secondTableName": "dim_periode",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "kanal_key"
+        ],
+        "firstTableName": "fact_penyaluran",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "kanal_key"
+        ],
+        "secondTableName": "dim_kanal",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "tanggal_diajukan_key"
+        ],
+        "firstTableName": "fact_penyaluran",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "date_key"
+        ],
+        "secondTableName": "dim_tanggal",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "tanggal_divalidasi_key"
+        ],
+        "firstTableName": "fact_penyaluran",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "date_key"
+        ],
+        "secondTableName": "dim_tanggal",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "tanggal_diproses_kanal_key"
+        ],
+        "firstTableName": "fact_penyaluran",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "date_key"
+        ],
+        "secondTableName": "dim_tanggal",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "tanggal_tersalur_key"
+        ],
+        "firstTableName": "fact_penyaluran",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "date_key"
+        ],
+        "secondTableName": "dim_tanggal",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "tanggal_cair_key"
+        ],
+        "firstTableName": "fact_penyaluran",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "date_key"
+        ],
+        "secondTableName": "dim_tanggal",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "tanggal_retur_key"
+        ],
+        "firstTableName": "fact_penyaluran",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "date_key"
+        ],
+        "secondTableName": "dim_tanggal",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "tanggal_key"
+        ],
+        "firstTableName": "fact_status_event",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "date_key"
+        ],
+        "secondTableName": "dim_tanggal",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "wilayah_key"
+        ],
+        "firstTableName": "fact_status_event",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "wilayah_key"
+        ],
+        "secondTableName": "dim_wilayah",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "program_key"
+        ],
+        "firstTableName": "fact_status_event",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "program_key"
+        ],
+        "secondTableName": "dim_program",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "periode_key"
+        ],
+        "firstTableName": "fact_status_event",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "periode_key"
+        ],
+        "secondTableName": "dim_periode",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "kanal_key"
+        ],
+        "firstTableName": "fact_status_event",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "kanal_key"
+        ],
+        "secondTableName": "dim_kanal",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "alasan_key"
+        ],
+        "firstTableName": "fact_status_event",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "alasan_key"
+        ],
+        "secondTableName": "dim_alasan",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "keluarga_key"
+        ],
+        "firstTableName": "fact_verifikasi",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "keluarga_key"
+        ],
+        "secondTableName": "dim_keluarga",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "wilayah_key"
+        ],
+        "firstTableName": "fact_verifikasi",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "wilayah_key"
+        ],
+        "secondTableName": "dim_wilayah",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "program_key"
+        ],
+        "firstTableName": "fact_verifikasi",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "program_key"
+        ],
+        "secondTableName": "dim_program",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "periode_key"
+        ],
+        "firstTableName": "fact_verifikasi",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "periode_key"
+        ],
+        "secondTableName": "dim_periode",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "petugas_key"
+        ],
+        "firstTableName": "fact_verifikasi",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "petugas_key"
+        ],
+        "secondTableName": "dim_petugas",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      },
+      {
+        "firstFieldNames": [
+          "tanggal_survei_key"
+        ],
+        "firstTableName": "fact_verifikasi",
+        "firstSchemaName": "public",
+        "firstRelation": "*",
+        "secondFieldNames": [
+          "date_key"
+        ],
+        "secondTableName": "dim_tanggal",
+        "secondSchemaName": "public",
+        "secondRelation": "1",
+        "checkPoints": []
+      }
+    ],
+    "elementPositions": [],
+    "groupCollapseStates": [],
+    "linkPaths": []
+  },
+  "views": {}
+}
